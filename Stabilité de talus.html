@@ -1,0 +1,821 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Stabilité de talus</title>
+<meta name="claude:search" content="Calculateur de stabilité de talus par la méthode de Fellenius (tranches ordinaires) avec recherche automatique du cercle critique. On saisit la géométrie, le sol, la nappe, la surcharge et le coefficient sismique, puis on lit les facteurs de sécurité statique et sismique, le schéma du talus et la note de calcul exportable en Word. Proche de GEO5 ou Talren en version simplifiée.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Concept : fiche d'ingénieur. En-tête collant avec les deux Fs en direct, formulaire à gauche, résultats et note de calcul à droite. */
+:root {
+  --bg: #ECEFF3; --surface: #FFFFFF; --surface2: #F4F6F9; --ink: #142030; --muted: #566678; --line: #D3DAE2;
+  --accent: #9A6212; --on-accent: #FFFFFF; --accent-soft: #F5E8D0;
+  --ok: #17754A; --ok-bg: #E1F2E8; --bad: #B3261E; --bad-bg: #FBE5E3; --warn: #8A5A00; --warn-bg: #FBF0D5;
+  --water: #2A6FB5; --soil: #E3D2AD; --soil-line: #7E5226; --mass: #D9805A; --slip: #C0392B; --focus: #1F5FBF;
+  --f-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-head: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E151D; --surface: #16202B; --surface2: #1C2835; --ink: #E6EBF1; --muted: #9AA8B7; --line: #2B3947;
+    --accent: #E0A247; --on-accent: #1A1205; --accent-soft: #3A2D14;
+    --ok: #5CCB92; --ok-bg: #123325; --bad: #FF8A80; --bad-bg: #3A1816; --warn: #F0C066; --warn-bg: #3A2D12;
+    --water: #6BB0F0; --soil: #4B4231; --soil-line: #BE9159; --mass: #C46A45; --slip: #FF7B6B; --focus: #7FB0FF;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E151D; --surface: #16202B; --surface2: #1C2835; --ink: #E6EBF1; --muted: #9AA8B7; --line: #2B3947;
+  --accent: #E0A247; --on-accent: #1A1205; --accent-soft: #3A2D14;
+  --ok: #5CCB92; --ok-bg: #123325; --bad: #FF8A80; --bad-bg: #3A1816; --warn: #F0C066; --warn-bg: #3A2D12;
+  --water: #6BB0F0; --soil: #4B4231; --soil-line: #BE9159; --mass: #C46A45; --slip: #FF7B6B; --focus: #7FB0FF;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 40px; margin: 0;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+h1, h2, h3 { font-family: var(--f-head); margin: 0; text-wrap: balance; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+
+/* en-tête collant */
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))) calc(-1 * max(16px, env(safe-area-inset-right, 0px))); background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar-in { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none; width: 30px; height: 30px; }
+.brand h1 { font-size: 21px; line-height: 1.1; font-weight: 700; letter-spacing: .01em; }
+.brand p { margin: 0; font-size: 12px; color: var(--muted); }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); font-family: var(--f-mono); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.pill b { font-weight: 600; }
+.pill.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.pill.bad { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+
+.intro { margin: 18px 0 14px; color: var(--muted); font-size: 14px; max-width: 70ch; }
+.intro b { color: var(--ink); font-weight: 600; }
+.layout { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 980px) { .layout { grid-template-columns: minmax(340px, 410px) minmax(0, 1fr); } .col-in { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 72px); max-height: calc(100vh - 90px); overflow-y: auto; padding-right: 4px; } }
+.col-in, .col-out { display: grid; gap: 14px; min-width: 0; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 13px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.card h2 .acts { display: flex; gap: 6px; text-transform: none; letter-spacing: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.span2 { grid-column: 1 / -1; }
+.f { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.f > span { font-size: 13px; color: var(--muted); font-weight: 500; line-height: 1.25; }
+.f > span i { font-style: normal; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.f input[type=text], .f select { width: 100%; min-height: 44px; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--line); border-radius: 7px; font-family: var(--f-mono); font-size: 16px; }
+.f select { font-family: var(--f-body); }
+.f input:disabled { opacity: .75; background: var(--bg); }
+.f small, .hint { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+details.adv { margin-top: 2px; }
+details.adv summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); min-height: 36px; display: flex; align-items: center; }
+details.adv[open] summary { margin-bottom: 8px; }
+.btn { min-height: 40px; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface2); cursor: pointer; font-size: 14px; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* résultats */
+.msg { padding: 12px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-size: 14px; }
+.msg ul { margin: 4px 0 0; padding-left: 18px; }
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 6px; min-width: 0; }
+.tile .lbl { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tile .val { font-family: var(--f-mono); font-size: 44px; line-height: 1.05; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile .req { font-size: 13px; color: var(--muted); font-family: var(--f-mono); }
+.tile .badge { justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.tile.ok { border-color: var(--ok); } .tile.ok .val { color: var(--ok); } .tile.ok .badge { background: var(--ok-bg); color: var(--ok); }
+.tile.bad { border-color: var(--bad); } .tile.bad .val { color: var(--bad); } .tile.bad .badge { background: var(--bad-bg); color: var(--bad); }
+.tile.off .val { color: var(--muted); }
+.meter { position: relative; height: 8px; border-radius: 4px; background: var(--surface2); border: 1px solid var(--line); margin-top: 4px; }
+.meter i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--muted); }
+.tile.ok .meter i { background: var(--ok); } .tile.bad .meter i { background: var(--bad); }
+.meter u { position: absolute; top: -4px; bottom: -4px; left: 50%; width: 2px; background: var(--ink); text-decoration: none; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { min-height: 36px; padding: 4px 12px; border: 0; background: var(--surface2); cursor: pointer; font-size: 13px; font-weight: 500; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.fig svg { display: block; width: 100%; height: auto; max-height: 460px; }
+.fig .cap { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-family: var(--f-mono); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions .note { font-size: 12px; color: var(--muted); }
+
+/* note de calcul */
+.doc { font-size: 14px; }
+.doc h3 { font-size: 17px; font-weight: 600; margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--accent); }
+.doc h3:first-child { margin-top: 0; }
+.doc .title { font-size: 25px; font-weight: 700; line-height: 1.15; }
+.doc .sub { color: var(--muted); margin: 2px 0 10px; }
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.kv > div { background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.kv h4 { margin: 0 0 4px; font-family: var(--f-head); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.kv p { margin: 0; font-family: var(--f-mono); font-size: 13px; line-height: 1.65; }
+.tscroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; font-family: var(--f-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { background: var(--surface2); font-family: var(--f-body); font-weight: 600; font-size: 12px; color: var(--muted); position: sticky; top: 0; }
+th:first-child, td:first-child { text-align: left; }
+tr.sum td { font-weight: 600; background: var(--surface2); border-top: 2px solid var(--line); }
+td.pass { color: var(--ok); font-weight: 600; } td.fail { color: var(--bad); font-weight: 600; }
+.eq { margin: 8px 0; padding: 12px; background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-family: var(--f-mono); font-size: 13px; }
+.eq .lab { display: block; font-family: var(--f-body); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.eq .row { display: flex; align-items: center; gap: 8px; width: max-content; min-width: 100%; }
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; text-align: center; }
+.frac > span:first-child { border-bottom: 1.5px solid var(--ink); padding: 0 6px 3px; }
+.frac > span:last-child { padding: 3px 6px 0; }
+.doc ul { padding-left: 20px; margin: 6px 0; } .doc li { margin: 3px 0; }
+.warn { margin-top: 18px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: 13px; color: var(--ink); }
+.foot { margin-top: 22px; font-size: 12px; color: var(--muted); max-width: 80ch; }
+.busy { opacity: .55; transition: opacity .15s; }
+svg text { font-family: var(--f-mono); }
+@media (max-width: 560px) { .brand p { display: none; } .brand h1 { font-size: 18px; } .pill { padding: 4px 8px; font-size: 12px; } .bar-in { padding-top: 8px; padding-bottom: 8px; } }
+@media (max-width: 420px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile .val { font-size: 40px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" style="fill:var(--accent)"/><path d="M5 24h7l11-13h4v13z" style="fill:var(--on-accent);opacity:.95"/><path d="M12 24c3 2.6 8 2.2 11-6" fill="none" stroke-width="1.8" stroke-dasharray="2.4 2" style="stroke:var(--on-accent)"/></svg>
+      <div><h1>Stabilité de talus</h1><p>Fellenius · Eurocode 7 · RPA 2024</p></div>
+    </div>
+    <div class="pills" aria-live="polite"><span class="pill" id="pS">Fs stat. <b>—</b></span><span class="pill" id="pE">Fs sism. <b>—</b></span></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <p class="intro"><b>Méthode d'analyse : Fellenius (tranches ordinaires).</b> Les valeurs ci-dessous sont un exemple de talus de 10 m : remplacez-les par celles de votre projet, le calcul se met à jour à chaque saisie.</p>
+
+  <div class="layout">
+    <form class="col-in" id="form" autocomplete="off" onsubmit="return false">
+
+      <section class="card">
+        <h2>Vérification <span class="acts"><button type="button" class="btn sm" id="bEx">Exemple</button><button type="button" class="btn sm" id="bClr">Effacer</button></span></h2>
+        <div class="grid2">
+          <label class="f span2"><span>Critère de sécurité</span>
+            <select id="crit"><option value="global">Fs global (≥ 1,50 / 1,00)</option><option value="ec7">EC7 approche 3 (partiels)</option></select></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Profil du talus</h2>
+        <div class="grid2">
+          <label class="f"><span>Hauteur H <i>[m]</i></span><input type="text" id="H" inputmode="decimal"></label>
+          <label class="f"><span>Angle β <i>[°]</i></span><input type="text" id="beta" inputmode="decimal"></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Sol</h2>
+        <div class="grid2">
+          <label class="f"><span>Poids vol. γ <i>[kN/m³]</i></span><input type="text" id="gam" inputmode="decimal"></label>
+          <label class="f"><span>γ saturé <i>[kN/m³]</i></span><input type="text" id="gsat" inputmode="decimal"></label>
+          <label class="f"><span>Cohésion c' <i>[kPa]</i></span><input type="text" id="coh" inputmode="decimal"></label>
+          <label class="f"><span>Frottement φ' <i>[°]</i></span><input type="text" id="phi" inputmode="decimal"></label>
+        </div>
+        <p class="hint" style="margin:10px 0 0">Sol homogène. Un sable ou une argile courante pèse autour de 17 à 21 kN/m³.</p>
+      </section>
+
+      <section class="card">
+        <h2>Nappe et surcharge</h2>
+        <div class="grid2">
+          <label class="f"><span>Cote de la nappe Hw <i>[m]</i></span><input type="text" id="hw" inputmode="decimal"><small>Mesurée depuis le pied du talus. 0 = sol sec.</small></label>
+          <label class="f"><span>Surcharge en crête q <i>[kPa]</i></span><input type="text" id="q" inputmode="decimal"><small>Répartie sur le plateau, derrière la crête.</small></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Séisme (RPA 2024)</h2>
+        <div class="grid2">
+          <label class="f"><span>Coefficient kh</span><input type="text" id="kh" inputmode="decimal"><small>À déterminer pour votre site. 0 = pas de calcul sismique.</small></label>
+          <div class="f"><span>Coefficient kv</span><input type="text" id="kv" inputmode="decimal" aria-label="Coefficient kv"><label class="chk" style="min-height:36px"><input type="checkbox" id="kvauto"> kv = 0,3·kh</label></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Surface de glissement</h2>
+        <div class="grid2">
+          <label class="f span2"><span>Définition</span>
+            <select id="circmode"><option value="auto">Recherche automatique du cercle critique</option><option value="manual">Cercle imposé</option></select></label>
+          <div class="grid3 span2">
+            <label class="f"><span>X <i>[m]</i></span><input type="text" id="cx" inputmode="decimal"></label>
+            <label class="f"><span>Y <i>[m]</i></span><input type="text" id="cy" inputmode="decimal"></label>
+            <label class="f"><span>R <i>[m]</i></span><input type="text" id="cr" inputmode="decimal"></label>
+          </div>
+          <p class="hint span2" style="margin:0">Origine : pied du talus (x = 0, y = 0). Le talus monte vers la droite.</p>
+        </div>
+        <details class="adv" style="margin-top:10px">
+          <summary>Réglages avancés</summary>
+          <div class="grid2">
+            <label class="f"><span>Nombre de tranches</span><input type="text" id="nsl" inputmode="numeric"></label>
+            <label class="f"><span>Sol sous le pied <i>[m]</i></span><input type="text" id="depth" inputmode="decimal"><small>Vide = H.</small></label>
+            <label class="f"><span>Fs requis statique</span><input type="text" id="reqS" inputmode="decimal"></label>
+            <label class="f"><span>Fs requis sismique</span><input type="text" id="reqE" inputmode="decimal"></label>
+            <label class="f"><span>γφ' (EC7)</span><input type="text" id="gphi" inputmode="decimal"></label>
+            <label class="f"><span>γc' (EC7)</span><input type="text" id="gc" inputmode="decimal"></label>
+            <label class="f"><span>γQ (EC7)</span><input type="text" id="gq" inputmode="decimal"></label>
+            <span></span>
+            <label class="f span2"><span>Projet</span><input type="text" id="proj" style="font-family:var(--f-body)"></label>
+            <label class="f span2"><span>Établi par</span><input type="text" id="author" style="font-family:var(--f-body)"></label>
+          </div>
+        </details>
+      </section>
+    </form>
+
+    <div class="col-out" id="out">
+      <div id="errBox"></div>
+      <div class="tiles" id="tiles"></div>
+
+      <section class="card fig">
+        <h2>Modélisation géométrique et tranches
+          <span class="seg" role="group" aria-label="Cercle affiché"><button type="button" id="vS" aria-pressed="true">Statique</button><button type="button" id="vE" aria-pressed="false">Sismique</button></span>
+        </h2>
+        <div id="figure"></div>
+        <p class="cap" id="figCap"></p>
+      </section>
+
+      <section class="card">
+        <h2>Exporter</h2>
+        <div class="actions">
+          <button type="button" class="btn primary" id="bDocx">Note de calcul (.docx)</button>
+          <button type="button" class="btn" id="bCsv">Tranches (.csv)</button>
+          <button type="button" class="btn" id="bCopy">Copier le résumé</button>
+          <span class="note" id="expNote"></span>
+        </div>
+      </section>
+
+      <section class="card doc" id="note" aria-label="Note de calcul"></section>
+    </div>
+  </div>
+  <p class="foot">Application à usage éducatif et de pré-dimensionnement. Elle ne remplace ni un logiciel validé ni la vérification par un ingénieur géotechnicien. Les résultats dépendent de la qualité des paramètres saisis.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+/* ===== Moteur de calcul : méthode de Fellenius (tranches ordinaires) ===== */
+const GW = 9.81; // poids volumique de l'eau, kN/m3
+const RAD = Math.PI / 180;
+
+function makeGeom(H, betaDeg) {
+  const tb = Math.tan(betaDeg * RAD);
+  return { H, tb, xcr: H / tb };
+}
+function surfY(x, g) {
+  if (x <= 0) return 0;
+  if (x >= g.xcr) return g.H;
+  return x * g.tb;
+}
+
+/* Intervalle [xa, xb] où l'arc inférieur du cercle passe sous la surface du terrain */
+function arcRange(xc, yc, R, g, allowEdge) {
+  const f = (x) => {
+    const d = R * R - (x - xc) * (x - xc);
+    if (d < 0) return Infinity;
+    return yc - Math.sqrt(d) - surfY(x, g);
+  };
+  const n = 260;
+  const x0 = xc - R, x1 = xc + R;
+  const dx = (x1 - x0) / n;
+  let best = null, startX = null, prevNeg = false, prevX = x0;
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + i * dx;
+    const neg = f(x) < 0;
+    if (neg && !prevNeg) {
+      // franchissement : affiner le point d'entrée
+      if (i === 0) return null;
+      let lo = prevX, hi = x;
+      for (let k = 0; k < 28; k++) { const m = 0.5 * (lo + hi); if (f(m) < 0) hi = m; else lo = m; }
+      startX = hi;
+    } else if (!neg && prevNeg && startX !== null) {
+      let lo = prevX, hi = x;
+      for (let k = 0; k < 28; k++) { const m = 0.5 * (lo + hi); if (f(m) < 0) lo = m; else hi = m; }
+      const seg = [startX, lo];
+      if (!best || seg[1] - seg[0] > best[1] - best[0]) best = seg;
+      startX = null;
+    }
+    prevNeg = neg; prevX = x;
+  }
+  if (startX !== null) {
+    if (!allowEdge) return null; // l'arc ne ressort pas du terrain : cercle rejeté
+    const seg = [startX, x1];
+    if (!best || seg[1] - seg[0] > best[1] - best[0]) best = seg;
+  }
+  if (!best || best[1] - best[0] < 1e-3) return null;
+  return best;
+}
+
+/*
+ mode = { kh, kvs (kv signé), c, tanPhi, qf (facteur sur la surcharge) }
+ P = { g, gamma, gammaSat, yw (cote nappe ou null), q }
+*/
+function slices(circle, P, mode, N, range) {
+  const { xc, yc, R } = circle;
+  const [xa, xb] = range;
+  const b = (xb - xa) / N;
+  const rows = [];
+  let sRes = 0, sMot = 0, sW = 0, sL = 0;
+  for (let i = 0; i < N; i++) {
+    const xm = xa + (i + 0.5) * b;
+    const sinA = (xm - xc) / R;
+    if (Math.abs(sinA) > 0.985) return null;
+    const cosA = Math.sqrt(1 - sinA * sinA);
+    const alpha = Math.asin(sinA);
+    const yb = yc - R * cosA;
+    const yt = surfY(xm, P.g);
+    const h = Math.max(0, yt - yb);
+    const l = b / cosA;
+    let tDry = h, tWet = 0, u = 0;
+    if (P.yw !== null) {
+      tDry = Math.max(0, yt - Math.max(P.yw, yb));
+      tWet = Math.max(0, Math.min(yt, P.yw) - yb);
+      u = GW * Math.max(0, P.yw - yb);
+    }
+    const Wsoil = b * (P.gamma * tDry + P.gammaSat * tWet);
+    const Q = xm >= P.g.xcr ? P.q * mode.qf * b : 0;
+    const W = Wsoil + Q;
+    const yg = W > 0 ? (Wsoil * (yb + yt) / 2 + Q * yt) / W : (yb + yt) / 2;
+    const Wv = W * (1 + mode.kvs);
+    let Nn = Wv * cosA - mode.kh * W * sinA - u * l;
+    if (Nn < 0) Nn = 0;
+    const Tres = mode.c * l + Nn * mode.tanPhi;
+    const Tmot = Wv * sinA + mode.kh * W * (yc - yg) / R;
+    rows.push({ i: i + 1, xm, yb, yt, W, alphaDeg: alpha / RAD, l, u, N: Nn, Tres, Tmot, yg });
+    sRes += Tres; sMot += Tmot; sW += W; sL += l;
+  }
+  if (!(sMot > 1e-9)) return { rows, sRes, sMot, sW, sL, Fs: Infinity, b };
+  return { rows, sRes, sMot, sW, sL, Fs: sRes / sMot, b };
+}
+
+/* Fs minimal pour un cercle, selon le cas ('static' ou 'seismic') */
+function fsCircle(circle, P, modes, N, key) {
+  const range = arcRange(circle.xc, circle.yc, circle.R, P.g);
+  if (!range) return { Fs: Infinity };
+  const list = key === 'static' ? [modes.static] : modes.seismic;
+  let worst = null;
+  for (const m of list) {
+    const r = slices(circle, P, m, N, range);
+    if (!r) return { Fs: Infinity };
+    if (!worst || r.Fs < worst.Fs) { worst = r; worst.mode = m; }
+  }
+  worst.range = range;
+  return worst;
+}
+
+function buildModes(inp) {
+  const ec7 = inp.criterion === 'ec7';
+  const stat = ec7
+    ? { kh: 0, kvs: 0, c: inp.c / inp.gc, tanPhi: Math.tan(inp.phi * RAD) / inp.gphi, qf: inp.gq }
+    : { kh: 0, kvs: 0, c: inp.c, tanPhi: Math.tan(inp.phi * RAD), qf: 1 };
+  const kv = inp.kvAuto ? 0.3 * inp.kh : inp.kv;
+  const base = { kh: inp.kh, c: inp.c, tanPhi: Math.tan(inp.phi * RAD), qf: 1 };
+  return {
+    static: stat,
+    seismic: [Object.assign({ kvs: +kv }, base), Object.assign({ kvs: -kv }, base)],
+    kv,
+  };
+}
+
+/* Recherche du cercle critique : balayage de centres + affinage local */
+function searchCritical(P, modes, D, N, wantSeismic) {
+  const g = P.g, H = g.H;
+  const xmin = -0.6 * H, xmax = g.xcr + 1.0 * H;
+  const ymin = 0.35 * H, ymax = 3.2 * H;
+  const nx = 34, ny = 28, nd = 7;
+  const best = { static: { Fs: Infinity }, seismic: { Fs: Infinity } };
+  const keys = wantSeismic ? ['static', 'seismic'] : ['static'];
+  const Ns = Math.min(N, 24);
+  for (let ix = 0; ix <= nx; ix++) {
+    const xc = xmin + (xmax - xmin) * ix / nx;
+    for (let iy = 0; iy <= ny; iy++) {
+      const yc = ymin + (ymax - ymin) * iy / ny;
+      if (yc <= surfY(xc, g) + 0.02 * H) continue;
+      for (let id = 0; id <= nd; id++) {
+        const d = D * id / nd;
+        const R = yc + d;
+        const circle = { xc, yc, R, d };
+        for (const k of keys) {
+          const r = fsCircle(circle, P, modes, Ns, k);
+          if (r.Fs < best[k].Fs) best[k] = { Fs: r.Fs, circle };
+        }
+      }
+    }
+  }
+  const out = {};
+  for (const k of keys) {
+    let cur = best[k];
+    if (!isFinite(cur.Fs)) { out[k] = null; continue; }
+    let step = Math.max(xmax - xmin, 1) / nx;
+    let { xc, yc, d } = cur.circle;
+    let f = cur.Fs;
+    for (let it = 0; it < 60 && step > 1e-4 * H; it++) {
+      let improved = false;
+      const cand = [[step, 0, 0], [-step, 0, 0], [0, step, 0], [0, -step, 0], [0, 0, step], [0, 0, -step]];
+      for (const [dx, dy, dd] of cand) {
+        const nxc = xc + dx, nyc = yc + dy;
+        const nd2 = Math.min(D, Math.max(0, d + dd));
+        if (nyc <= surfY(nxc, g) + 0.02 * H) continue;
+        const circle = { xc: nxc, yc: nyc, R: nyc + nd2, d: nd2 };
+        const r = fsCircle(circle, P, modes, Ns, k);
+        if (r.Fs < f - 1e-9) { f = r.Fs; xc = nxc; yc = nyc; d = nd2; improved = true; }
+      }
+      if (!improved) step *= 0.5;
+    }
+    out[k] = { xc, yc, R: yc + d, d };
+  }
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { makeGeom, surfY, arcRange, slices, fsCircle, buildModes, searchCritical, GW, RAD };
+
+</script>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fm = (v, n = 2) => { if (!Number.isFinite(v)) return '—'; let t = v.toFixed(n); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
+const fsTxt = (r) => (!r.ok && fm(r.res.Fs) === fm(r.req) ? fm(r.res.Fs, 3) : fm(r.res.Fs));
+const num = (s) => { const t = String(s == null ? '' : s).trim().replace(/\s/g, '').replace(',', '.'); if (t === '') return null; const v = Number(t); return Number.isFinite(v) ? v : NaN; };
+
+const DEFAULTS = { crit: 'global', H: '10', beta: '45', gam: '18', gsat: '21', coh: '15', phi: '25', hw: '0', q: '0', kh: '0,15', kv: '', kvauto: true,
+  circmode: 'auto', cx: '', cy: '', cr: '', nsl: '20', depth: '', reqS: '1,50', reqE: '1,00', gphi: '1,25', gc: '1,25', gq: '1,30', proj: '', author: '' };
+const IDS = Object.keys(DEFAULTS);
+const KEY = 'talus-fellenius-v1';
+
+function setForm(v) { IDS.forEach((id) => { const el = $(id); if (el.type === 'checkbox') el.checked = !!v[id]; else el.value = v[id] == null ? '' : v[id]; }); syncDisabled(); }
+function getForm() { const o = {}; IDS.forEach((id) => { const el = $(id); o[id] = el.type === 'checkbox' ? el.checked : el.value; }); return o; }
+function syncDisabled() {
+  $('kv').disabled = $('kvauto').checked;
+  const manual = $('circmode').value === 'manual';
+  ['cx', 'cy', 'cr'].forEach((id) => { $(id).disabled = !manual; });
+}
+function restore() { try { const s = localStorage.getItem(KEY); if (s) { setForm(Object.assign({}, DEFAULTS, JSON.parse(s))); return; } } catch (e) {} setForm(DEFAULTS); }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(getForm())); } catch (e) {} }
+
+/* ---------- lecture et contrôle des données ---------- */
+function readInputs() {
+  const f = getForm(), err = [];
+  const n = (id) => num(f[id]);
+  const need = (id, label, cond) => { const v = n(id); if (v === null || Number.isNaN(v) || !cond(v)) { err.push(label); return null; } return v; };
+  const opt = (id, label, def, cond) => { const v = n(id); if (v === null) return def; if (Number.isNaN(v) || !cond(v)) { err.push(label); return def; } return v; };
+  const H = need('H', 'Hauteur H : nombre supérieur à 0', (v) => v > 0);
+  const beta = need('beta', 'Angle β : entre 5° et 85°', (v) => v >= 5 && v <= 85);
+  const gam = need('gam', 'Poids volumique γ : nombre supérieur à 0', (v) => v > 0);
+  const coh = need('coh', 'Cohésion c\' : nombre supérieur ou égal à 0', (v) => v >= 0);
+  const phi = need('phi', 'Frottement φ\' : entre 0° et 60°', (v) => v >= 0 && v <= 60);
+  const hw = opt('hw', 'Nappe Hw : nombre supérieur ou égal à 0', 0, (v) => v >= 0);
+  let gsat = opt('gsat', 'γ saturé : nombre supérieur à 0', null, (v) => v > 0);
+  if (hw > 0 && gsat === null) err.push('γ saturé : requis quand une nappe est saisie');
+  if (gsat === null) gsat = gam;
+  const q = opt('q', 'Surcharge q : nombre supérieur ou égal à 0', 0, (v) => v >= 0);
+  const kh = opt('kh', 'kh : entre 0 et 1', 0, (v) => v >= 0 && v <= 1);
+  const kvauto = f.kvauto;
+  const kv = kvauto ? 0.3 * kh : opt('kv', 'kv : entre 0 et 1', 0, (v) => v >= 0 && v <= 1);
+  const N = Math.round(opt('nsl', 'Nombre de tranches : entre 5 et 100', 20, (v) => v >= 5 && v <= 100));
+  const depth = opt('depth', 'Sol sous le pied : nombre supérieur à 0', H, (v) => v > 0);
+  const reqS = opt('reqS', 'Fs requis statique : nombre supérieur à 0', 1.5, (v) => v > 0);
+  const reqE = opt('reqE', 'Fs requis sismique : nombre supérieur à 0', 1.0, (v) => v > 0);
+  const gphi = opt('gphi', 'γφ\' : nombre supérieur ou égal à 1', 1.25, (v) => v >= 1);
+  const gc = opt('gc', 'γc\' : nombre supérieur ou égal à 1', 1.25, (v) => v >= 1);
+  const gq = opt('gq', 'γQ : nombre supérieur ou égal à 1', 1.3, (v) => v >= 1);
+  let cx = null, cy = null, cr = null;
+  if (f.circmode === 'manual') {
+    cx = need('cx', 'Cercle imposé : X', () => true);
+    cy = need('cy', 'Cercle imposé : Y', () => true);
+    cr = need('cr', 'Cercle imposé : R supérieur à 0', (v) => v > 0);
+  }
+  return { err, inp: { criterion: f.crit, H, beta, gam, gsat, c: coh, phi, hw, q, kh, kvauto, kvAuto: kvauto, kv, N, depth, reqS, reqE, gphi, gc, gq, circmode: f.circmode, cx, cy, cr, proj: f.proj.trim(), author: f.author.trim() } };
+}
+
+/* ---------- calcul ---------- */
+let state = null, view = 'static';
+function compute(inp) {
+  const g = makeGeom(inp.H, inp.beta);
+  const P = { g, gamma: inp.gam, gammaSat: inp.gsat, yw: inp.hw > 0 ? inp.hw : null, q: inp.q };
+  const modes = buildModes(inp);
+  const wantE = inp.kh > 0;
+  const ec7 = inp.criterion === 'ec7';
+  const reqS = ec7 ? 1.0 : inp.reqS, reqE = inp.reqE;
+  let cS, cE;
+  if (inp.circmode === 'auto') { const c = searchCritical(P, modes, inp.depth, inp.N, wantE); cS = c.static; cE = c.seismic; }
+  else { cS = { xc: inp.cx, yc: inp.cy, R: inp.cr }; cE = cS; }
+  const out = { g, P, modes, ec7, wantE, inp };
+  const mk = (circle, key, req) => {
+    if (!circle) return { error: true };
+    const res = fsCircle(circle, P, modes, inp.N, key);
+    if (!Number.isFinite(res.Fs) || !res.rows) return { error: true, circle };
+    return { circle, res, req, ok: res.Fs >= req - 1e-9 };
+  };
+  out.S = mk(cS, 'static', reqS);
+  out.E = wantE ? mk(cE, 'seismic', reqE) : null;
+  return out;
+}
+
+/* ---------- affichage des résultats ---------- */
+function tileHTML(cls, label, val, reqTxt, badge, ratio) {
+  const w = Math.max(2, Math.min(100, ratio * 50));
+  return '<div class="tile ' + cls + '"><span class="lbl">' + label + '</span><span class="val">' + val + '</span><span class="req">' + reqTxt + '</span>' +
+    (badge ? '<span class="badge">' + badge + '</span>' : '') + (ratio != null ? '<div class="meter" aria-hidden="true"><i style="width:' + w + '%"></i><u></u></div>' : '') + '</div>';
+}
+function renderTiles() {
+  const s = state, el = $('tiles'), parts = [];
+  const one = (r, label, reqLbl) => {
+    if (!r) return tileHTML('off', label, '—', 'Séisme non calculé (kh = 0)', '', null);
+    if (r.error) return tileHTML('off', label, '—', 'Aucun cercle valide', '', null);
+    return tileHTML(r.ok ? 'ok' : 'bad', label, fsTxt(r), reqLbl + ' ≥ ' + fm(r.req), r.ok ? '✓ Conforme' : '✕ Non conforme', r.res.Fs / r.req);
+  };
+  parts.push(one(s.S, 'Fs statique' + (s.ec7 ? ' (valeurs de calcul)' : ''), 'Requis'));
+  parts.push(one(s.E, 'Fs sismique', 'Requis'));
+  el.innerHTML = parts.join('');
+  const pill = (id, r, lbl) => {
+    const p = $(id); p.className = 'pill';
+    if (!r || r.error) { p.innerHTML = lbl + ' <b>—</b>'; return; }
+    p.classList.add(r.ok ? 'ok' : 'bad'); p.innerHTML = lbl + ' <b>' + fsTxt(r) + (r.ok ? ' ✓' : ' ✕') + '</b>';
+  };
+  pill('pS', s.S, 'Fs stat.'); pill('pE', s.E, 'Fs sism.');
+}
+
+const PAL_SCREEN = { soil: 'var(--soil)', soilLine: 'var(--soil-line)', mass: 'var(--mass)', slip: 'var(--slip)', ink: 'var(--ink)', muted: 'var(--muted)', water: 'var(--water)', bg: 'var(--surface)', line: 'var(--line)' };
+const PAL_PRINT = { soil: '#E3D2AD', soilLine: '#7E5226', mass: '#D9805A', slip: '#C0392B', ink: '#142030', muted: '#566678', water: '#2A6FB5', bg: '#FFFFFF', line: '#D3DAE2' };
+
+function figureSVG(r, pal, px) {
+  const s = state, g = s.g, H = g.H, xcr = g.xcr, c = r.circle, res = r.res;
+  const [xa, xb] = res.range;
+  const below = Math.max(0, -(c.yc - c.R));
+  const Dsoil = Math.max(s.inp.depth, below) + 0.15 * H;
+  const xmin = Math.min(-0.5 * H, c.xc - 0.25 * H, xa - 0.2 * H);
+  const xmax = Math.max(xcr + 0.6 * H, c.xc + 0.25 * H, xb + 0.25 * H);
+  const ymax = Math.max(1.35 * H, c.yc + 0.3 * H), ymin = -Dsoil;
+  const m = 14; let W = 440, sc = (W - 2 * m) / (xmax - xmin);
+  if ((ymax - ymin) * sc + 2 * m > 380) { sc = (380 - 2 * m) / (ymax - ymin); W = (xmax - xmin) * sc + 2 * m; }
+  const Ht = (ymax - ymin) * sc + 2 * m;
+  const X = (x) => (m + (x - xmin) * sc).toFixed(1), Y = (y) => (m + (ymax - y) * sc).toFixed(1);
+  const arcY = (x) => c.yc - Math.sqrt(Math.max(0, c.R * c.R - (x - c.xc) * (x - c.xc)));
+  const o = [];
+  o.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W.toFixed(0) + ' ' + Ht.toFixed(0) + '"' + (px ? ' width="' + px + '" height="' + Math.round(px * Ht / W) + '"' : '') + ' ' + (px ? 'font-family="Consolas, Menlo, monospace" ' : '') + 'role="img" aria-label="Coupe du talus avec le cercle de rupture et les tranches">');
+  if (px) o.push('<rect width="100%" height="100%" fill="' + pal.bg + '"/>');
+  o.push('<polygon points="' + [[xmin, -Dsoil], [xmin, 0], [0, 0], [xcr, H], [xmax, H], [xmax, -Dsoil]].map((p) => X(p[0]) + ',' + Y(p[1])).join(' ') + '" style="fill:' + pal.soil + '"/>');
+  // masse glissante
+  const top = [xa]; if (xa < 0 && xb > 0) top.push(0); if (xa < xcr && xb > xcr) top.push(xcr); top.push(xb);
+  const poly = top.map((x) => X(x) + ',' + Y(surfY(x, g)));
+  const arc = []; const NA = 70;
+  for (let i = 0; i <= NA; i++) { const x = xb - (xb - xa) * i / NA; arc.push(X(x) + ',' + Y(arcY(x))); }
+  o.push('<polygon points="' + poly.concat(arc).join(' ') + '" style="fill:' + pal.mass + ';opacity:.38"/>');
+  const bw = (xb - xa) / s.inp.N;
+  for (let k = 0; k <= s.inp.N; k++) { const x = xa + k * bw; o.push('<line x1="' + X(x) + '" x2="' + X(x) + '" y1="' + Y(arcY(x)) + '" y2="' + Y(surfY(x, g)) + '" style="stroke:' + pal.soilLine + ';stroke-width:.7;opacity:.7"/>'); }
+  o.push('<polyline fill="none" points="' + [[xmin, 0], [0, 0], [xcr, H], [xmax, H]].map((p) => X(p[0]) + ',' + Y(p[1])).join(' ') + '" style="stroke:' + pal.soilLine + ';stroke-width:3;stroke-linejoin:round"/>');
+  o.push('<polyline fill="none" points="' + arc.join(' ') + '" style="stroke:' + pal.slip + ';stroke-width:2.2;stroke-dasharray:6 4"/>');
+  o.push('<line x1="' + X(c.xc) + '" y1="' + Y(c.yc) + '" x2="' + X(xa) + '" y2="' + Y(arcY(xa)) + '" style="stroke:' + pal.muted + ';stroke-width:1;stroke-dasharray:3 3"/>');
+  o.push('<line x1="' + X(c.xc) + '" y1="' + Y(c.yc) + '" x2="' + X(xb) + '" y2="' + Y(arcY(xb)) + '" style="stroke:' + pal.muted + ';stroke-width:1;stroke-dasharray:3 3"/>');
+  // nappe
+  if (s.P.yw !== null) {
+    const yw = s.P.yw, xe = yw < H ? yw / g.tb : xmax;
+    o.push('<line x1="' + X(xmin) + '" x2="' + X(Math.min(xmax, xe)) + '" y1="' + Y(yw) + '" y2="' + Y(yw) + '" style="stroke:' + pal.water + ';stroke-width:2;stroke-dasharray:7 4"/>');
+    o.push('<text x="' + (m + 6) + '" y="' + (Number(Y(yw)) - 6) + '" font-size="12" style="fill:' + pal.water + ';font-weight:600">▽ nappe +' + fm(yw, 1) + ' m</text>');
+  }
+  // surcharge
+  if (s.P.q > 0) {
+    const yq = H + 0.2 * H, x0 = xcr + 0.05 * H, x1 = xmax - 0.05 * H, n = Math.max(3, Math.min(8, Math.floor((x1 - x0) * sc / 26)));
+    o.push('<line x1="' + X(x0) + '" x2="' + X(x1) + '" y1="' + Y(yq) + '" y2="' + Y(yq) + '" style="stroke:' + pal.ink + ';stroke-width:1.5"/>');
+    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; o.push('<path d="M' + X(x) + ' ' + Y(yq) + 'V' + (Number(Y(H)) - 3) + 'm-3 -5l3 5l3 -5" fill="none" style="stroke:' + pal.ink + ';stroke-width:1.5"/>'); }
+    o.push('<text x="' + X(x1) + '" y="' + (Number(Y(yq)) - 6) + '" text-anchor="end" font-size="12" style="fill:' + pal.ink + '">q = ' + fm(s.P.q, 1) + ' kPa</text>');
+  }
+  // cotes : H et β
+  const xd = Math.min(xcr + 0.3 * H, xmax - 0.1 * H);
+  o.push('<path d="M' + X(xd) + ' ' + Y(0) + 'V' + Y(H) + 'M' + (Number(X(xd)) - 4) + ' ' + Y(0) + 'h8M' + (Number(X(xd)) - 4) + ' ' + Y(H) + 'h8" fill="none" style="stroke:' + pal.ink + ';stroke-width:1.3"/>');
+  o.push('<text transform="translate(' + (Number(X(xd)) + 16) + ' ' + Y(H / 2) + ') rotate(-90)" text-anchor="middle" font-size="13" font-weight="600" style="fill:' + pal.ink + '">H = ' + fm(H, 1) + ' m</text>');
+  const ra = 0.2 * H, ang = []; for (let i = 0; i <= 12; i++) { const a = (s.inp.beta * Math.PI / 180) * i / 12; ang.push(X(ra * Math.cos(a)) + ',' + Y(ra * Math.sin(a))); }
+  o.push('<polyline fill="none" points="' + ang.join(' ') + '" style="stroke:' + pal.ink + ';stroke-width:1.3"/>');
+  o.push('<text x="' + (Number(X(0.26 * H)) + 2) + '" y="' + (Number(Y(0)) + 15) + '" font-size="13" font-weight="600" style="fill:' + pal.ink + ';paint-order:stroke;stroke:' + pal.soil + ';stroke-width:3px">β = ' + fm(s.inp.beta, 0) + '°</text>');
+  // centre
+  const ox = Number(X(c.xc)), oy = Number(Y(c.yc)), left = ox > W * 0.62;
+  o.push('<circle cx="' + ox + '" cy="' + oy + '" r="4.5" style="fill:' + pal.ink + '"/>');
+  o.push('<text x="' + (left ? ox + 4 : ox - 4) + '" y="' + (oy - 22) + '" text-anchor="' + (left ? 'end' : 'start') + '" font-size="12.5" font-weight="600" style="fill:' + pal.ink + '">O (' + fm(c.xc) + ' ; ' + fm(c.yc) + ')</text>');
+  o.push('<text x="' + (left ? ox + 4 : ox - 4) + '" y="' + (oy - 9) + '" text-anchor="' + (left ? 'end' : 'start') + '" font-size="12" style="fill:' + pal.muted + '">R = ' + fm(c.R) + ' m</text>');
+  // échelle
+  const span = xmax - xmin, cand = [1, 2, 5, 10, 20, 50], L = cand.reduce((b, v) => (Math.abs(v - span * 0.2) < Math.abs(b - span * 0.2) ? v : b), 1);
+  const sx = m + 4, sy = Ht - m - 4;
+  o.push('<path d="M' + sx + ' ' + (sy - 4) + 'v4h' + (L * sc).toFixed(1) + 'v-4" fill="none" style="stroke:' + pal.ink + ';stroke-width:1.3"/>');
+  o.push('<text x="' + (sx + 4) + '" y="' + (sy - 7) + '" font-size="11" style="fill:' + pal.ink + '">' + L + ' m</text>');
+  o.push('</svg>');
+  return o.join('');
+}
+
+function currentR() { const s = state; if (!s) return null; const r = view === 'seismic' ? s.E : s.S; return r && !r.error ? r : (s.S && !s.S.error ? s.S : null); }
+function renderFigure() {
+  const r = currentR(); const box = $('figure'), cap = $('figCap');
+  $('vS').setAttribute('aria-pressed', view === 'static'); $('vE').setAttribute('aria-pressed', view === 'seismic');
+  $('vE').disabled = !state || !state.E || state.E.error;
+  if (!r) { box.innerHTML = ''; cap.textContent = ''; return; }
+  box.innerHTML = figureSVG(r, PAL_SCREEN, 0);
+  const lbl = view === 'seismic' && state.E && !state.E.error ? 'sismique' : 'statique';
+  cap.textContent = 'Cercle critique ' + lbl + ' · O (' + fm(r.circle.xc) + ' ; ' + fm(r.circle.yc) + ') · R = ' + fm(r.circle.R) + ' m · ' + state.inp.N + ' tranches de ' + fm(r.res.b, 2) + ' m';
+  if (state.inp.circmode === 'auto') { $('cx').value = fm(r.circle.xc); $('cy').value = fm(r.circle.yc); $('cr').value = fm(r.circle.R); }
+}
+
+/* ---------- note de calcul ---------- */
+const FR = (n, d) => '<span class="frac"><span>' + n + '</span><span>' + d + '</span></span>';
+function sliceTable(r) {
+  const rows = r.res.rows;
+  let h = '<div class="tscroll"><table><thead><tr><th>i</th><th>x<sub>i</sub> (m)</th><th>W<sub>i</sub> (kN/m)</th><th>α<sub>i</sub> (°)</th><th>l<sub>i</sub> (m)</th><th>u<sub>i</sub> (kPa)</th><th>N\'<sub>i</sub> (kN/m)</th><th>T<sub>mot</sub> (kN/m)</th><th>T<sub>res</sub> (kN/m)</th></tr></thead><tbody>';
+  rows.forEach((x) => { h += '<tr><td>' + x.i + '</td><td>' + fm(x.xm) + '</td><td>' + fm(x.W) + '</td><td>' + fm(x.alphaDeg, 1) + '</td><td>' + fm(x.l) + '</td><td>' + fm(x.u, 1) + '</td><td>' + fm(x.N) + '</td><td>' + fm(x.Tmot) + '</td><td>' + fm(x.Tres) + '</td></tr>'; });
+  h += '<tr class="sum"><td>Σ</td><td></td><td>' + fm(r.res.sW) + '</td><td></td><td>' + fm(r.res.sL) + '</td><td></td><td></td><td>' + fm(r.res.sMot) + '</td><td>' + fm(r.res.sRes) + '</td></tr></tbody></table></div>';
+  return h;
+}
+function verdictCell(r) { return r.ok ? '<td class="pass">✓ Conforme</td>' : '<td class="fail">✕ Non conforme</td>'; }
+function renderNote() {
+  const s = state, i = s.inp, root = $('note');
+  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const modeTxt = i.circmode === 'auto' ? 'Recherche automatique (Fs minimal)' : 'Cercle imposé';
+  let h = '<div class="title">NOTE DE CALCUL</div><div class="sub">Stabilité d\'un talus · méthode de Fellenius (EC7 et RPA 2024)</div>';
+  h += '<p style="margin:0 0 8px;color:var(--muted)">' + (i.proj ? '<b style="color:var(--ink)">' + esc(i.proj) + '</b> · ' : '') + today + (i.author ? ' · ' + esc(i.author) : '') + '</p>';
+  h += '<h3>Données</h3><div class="kv">';
+  h += '<div><h4>Géométrie</h4><p>H = ' + fm(i.H, 2) + ' m<br>β = ' + fm(i.beta, 1) + '°<br>q = ' + fm(i.q, 1) + ' kPa</p></div>';
+  h += '<div><h4>Sol</h4><p>γ = ' + fm(i.gam, 1) + ' kN/m³<br>γsat = ' + fm(i.gsat, 1) + ' kN/m³<br>c\' = ' + fm(i.c, 1) + ' kPa<br>φ\' = ' + fm(i.phi, 1) + '°</p></div>';
+  h += '<div><h4>Nappe</h4><p>' + (s.P.yw === null ? 'Absente' : 'Hw = +' + fm(i.hw, 2) + ' m au-dessus du pied') + '</p></div>';
+  h += '<div><h4>Séisme</h4><p>' + (s.wantE ? 'kh = ' + fm(i.kh, 3) + '<br>kv = ±' + fm(s.modes.kv, 3) : 'Non calculé (kh = 0)') + '</p></div>';
+  h += '<div><h4>Critère</h4><p>' + (s.ec7 ? 'EC7 approche 3<br>γφ\' = ' + fm(i.gphi) + ' · γc\' = ' + fm(i.gc) + '<br>γQ = ' + fm(i.gq) : 'Fs global') + '</p></div>';
+  h += '<div><h4>Discrétisation</h4><p>' + i.N + ' tranches<br>' + modeTxt + '</p></div></div>';
+  h += '<h3>Résultats</h3><div class="tscroll"><table><thead><tr><th>Situation</th><th>Cercle (x ; y ; R)</th><th>ΣT<sub>mot</sub></th><th>ΣT<sub>res</sub></th><th>Fs</th><th>Requis</th><th>Verdict</th></tr></thead><tbody>';
+  const row = (lbl, r) => { if (!r || r.error) return '<tr><td>' + lbl + '</td><td colspan="6">Aucun cercle valide</td></tr>'; return '<tr><td>' + lbl + '</td><td>' + fm(r.circle.xc) + ' ; ' + fm(r.circle.yc) + ' ; ' + fm(r.circle.R) + '</td><td>' + fm(r.res.sMot) + '</td><td>' + fm(r.res.sRes) + '</td><td><b>' + fsTxt(r) + '</b></td><td>≥ ' + fm(r.req) + '</td>' + verdictCell(r) + '</tr>'; };
+  h += row('Durable (statique)', s.S);
+  if (s.E) h += row('Accidentelle (sismique)', s.E);
+  h += '</tbody></table></div><p class="hint" style="margin-top:6px">Moments exprimés en kN·m/m, divisés par le rayon R. Les efforts T sont en kN/m.</p>';
+  h += '<h3>Méthode et équations</h3><p>La masse de sol limitée par le cercle est découpée en tranches verticales de largeur constante b. Pour chaque tranche, on calcule le poids W<sub>i</sub>, l\'inclinaison α<sub>i</sub> de sa base, la longueur de base l<sub>i</sub> et la pression d\'eau u<sub>i</sub>.</p>';
+  h += '<div class="eq"><span class="lab">Situation statique</span><div class="row">F<sub>s</sub> = ' + FR('Σ [ c\'·l<sub>i</sub> + (W<sub>i</sub>·cos α<sub>i</sub> − u<sub>i</sub>·l<sub>i</sub>)·tan φ\' ]', 'Σ ( W<sub>i</sub>·sin α<sub>i</sub> )') + '</div></div>';
+  h += '<div class="eq"><span class="lab">Situation sismique (pseudo-statique)</span><div class="row">F<sub>s,dyn</sub> = ' + FR('Σ [ c\'·l<sub>i</sub> + (W<sub>i</sub>(1±k<sub>v</sub>)·cos α<sub>i</sub> − k<sub>h</sub>·W<sub>i</sub>·sin α<sub>i</sub> − u<sub>i</sub>·l<sub>i</sub>)·tan φ\' ]', 'Σ [ W<sub>i</sub>(1±k<sub>v</sub>)·sin α<sub>i</sub> + k<sub>h</sub>·W<sub>i</sub>·(y<sub>O</sub> − y<sub>G,i</sub>) / R ]') + '</div></div>';
+  h += '<ul><li>u<sub>i</sub> = γ<sub>w</sub>·(cote de la nappe − cote de la base de la tranche), avec γ<sub>w</sub> = 9,81 kN/m³, et 0 au-dessus de la nappe.</li><li>W<sub>i</sub> = b·(γ·h<sub>hors nappe</sub> + γ<sub>sat</sub>·h<sub>sous nappe</sub>) + q·b pour les tranches situées sous la surcharge.</li><li>Le signe de k<sub>v</sub> retenu est le plus défavorable des deux.</li>';
+  h += s.ec7 ? '<li>EC7 approche 3 en situation durable : c\'<sub>d</sub> = c\'/γ<sub>c\'</sub>, tan φ\'<sub>d</sub> = tan φ\'/γ<sub>φ\'</sub>, q<sub>d</sub> = γ<sub>Q</sub>·q, vérification F<sub>s</sub> ≥ 1,00. En situation sismique, les valeurs caractéristiques sont utilisées.</li>' : '<li>Critère de sécurité global : F<sub>s</sub> compare à la valeur requise saisie (1,50 en statique et 1,00 en sismique par défaut).</li>';
+  h += '</ul><h3>Détail des calculs, situation statique</h3>' + (s.S && !s.S.error ? sliceTable(s.S) : '<p>Aucun cercle valide.</p>');
+  if (s.S && !s.S.error) h += '<div class="eq"><span class="lab">Facteur de sécurité statique</span>F<sub>s</sub> = ΣT<sub>res</sub> / ΣT<sub>mot</sub> = ' + fm(s.S.res.sRes) + ' / ' + fm(s.S.res.sMot) + ' = <b>' + fm(s.S.res.Fs) + '</b></div>';
+  if (s.E && !s.E.error) {
+    h += '<h3>Détail des calculs, situation sismique</h3>' + sliceTable(s.E);
+    h += '<div class="eq"><span class="lab">Facteur de sécurité sismique (k<sub>v</sub> = ' + (s.E.res.mode.kvs >= 0 ? '+' : '−') + fm(Math.abs(s.E.res.mode.kvs), 3) + ')</span>F<sub>s,dyn</sub> = ΣT<sub>res</sub> / ΣT<sub>mot</sub> = ' + fm(s.E.res.sRes) + ' / ' + fm(s.E.res.sMot) + ' = <b>' + fm(s.E.res.Fs) + '</b></div>';
+  }
+  h += '<h3>Hypothèses et limites</h3><ul><li>Sol homogène, talus à pente constante, nappe horizontale, surcharge uniforme sur le plateau.</li><li>Cercle critique cherché par balayage de centres puis affinage local : il minimise F<sub>s</sub> dans le domaine exploré.</li><li>L\'effort normal effectif N\'<sub>i</sub> est limité à 0 (pas de traction à la base d\'une tranche).</li><li>La méthode de Fellenius est prudente par rapport à Bishop simplifiée, surtout avec une nappe élevée.</li></ul>';
+  h += '<div class="warn"><b>Avertissement.</b> Note générée par une application à usage éducatif. Les résultats doivent être contrôlés et validés par l\'ingénieur responsable avant toute utilisation sur chantier.</div>';
+  root.innerHTML = h;
+}
+
+/* ---------- boucle principale ---------- */
+let timer = null;
+function schedule() { $('out').classList.add('busy'); clearTimeout(timer); timer = setTimeout(recalc, 180); }
+function recalc() {
+  persist();
+  const { err, inp } = readInputs();
+  const eb = $('errBox');
+  const hasAny = [$('H'), $('beta'), $('gam'), $('coh'), $('phi')].some((e) => e.value.trim() !== '');
+  if (err.length) {
+    state = null;
+    eb.innerHTML = '<div class="msg"><b>' + (hasAny ? 'Vérifiez les données :' : 'Renseignez les données du talus :') + '</b><ul>' + err.map((e) => '<li>' + esc(e) + '</li>').join('') + '</ul></div>';
+    $('tiles').innerHTML = ''; $('figure').innerHTML = ''; $('figCap').textContent = ''; $('note').innerHTML = '<p class="hint">La note de calcul apparaît ici dès que les données sont complètes.</p>';
+    ['pS', 'pE'].forEach((id, k) => { const p = $(id); p.className = 'pill'; p.innerHTML = (k ? 'Fs sism.' : 'Fs stat.') + ' <b>—</b>'; });
+    $('out').classList.remove('busy'); setExport(false); return;
+  }
+  state = compute(inp);
+  const bad = [];
+  if (state.S.error) bad.push(inp.circmode === 'auto' ? 'Aucun cercle de rupture valide n\'a été trouvé pour cette géométrie. Vérifiez H, β et la profondeur de sol sous le pied.' : 'Le cercle imposé doit recouper le talus et ressortir à la surface du terrain côté crête. Modifiez X, Y ou R.');
+  eb.innerHTML = bad.length ? '<div class="msg">' + esc(bad[0]) + '</div>' : '';
+  if (view === 'seismic' && (!state.E || state.E.error)) view = 'static';
+  renderTiles(); renderFigure(); renderNote();
+  $('out').classList.remove('busy'); setExport(!state.S.error);
+}
+
+/* ---------- exports ---------- */
+let dl = null;
+function setExport(on) { ['bDocx', 'bCsv', 'bCopy'].forEach((id) => { $(id).disabled = !on; }); if (!on) $('expNote').textContent = ''; }
+function flash(t) { $('expNote').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => { $('expNote').textContent = ''; }, 5000); }
+function summaryText() {
+  const s = state, i = s.inp, L = [];
+  L.push('Stabilité de talus - Fellenius' + (i.proj ? ' - ' + i.proj : ''));
+  L.push('H = ' + fm(i.H, 1) + ' m ; β = ' + fm(i.beta, 0) + '° ; q = ' + fm(i.q, 1) + ' kPa');
+  L.push('γ = ' + fm(i.gam, 1) + ' / γsat = ' + fm(i.gsat, 1) + ' kN/m³ ; c\' = ' + fm(i.c, 1) + ' kPa ; φ\' = ' + fm(i.phi, 1) + '° ; nappe ' + (s.P.yw === null ? 'absente' : '+' + fm(i.hw, 1) + ' m'));
+  const r1 = (lbl, r) => { if (r && !r.error) L.push(lbl + ' : Fs = ' + fsTxt(r) + ' (requis ≥ ' + fm(r.req) + ') ' + (r.ok ? 'conforme' : 'NON conforme') + ' ; cercle O(' + fm(r.circle.xc) + ' ; ' + fm(r.circle.yc) + '), R = ' + fm(r.circle.R) + ' m'); };
+  r1('Statique', s.S); if (s.E) r1('Sismique (kh = ' + fm(i.kh, 3) + ')', s.E);
+  return L.join('\n');
+}
+async function copySummary() {
+  const t = summaryText();
+  try { await navigator.clipboard.writeText(t); flash('Résumé copié.'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); flash(ok ? 'Résumé copié.' : 'Copie impossible : sélectionnez le texte de la note.'); }
+}
+async function saveFile(name, data) {
+  if (!dl) { flash('Téléchargement indisponible ici.'); return; }
+  try { await dl.save({ filename: name, data }); flash('Fichier enregistré.'); }
+  catch (e) { if (e && e.code === 'declined') flash('Enregistrement annulé.'); else flash('Enregistrement impossible dans cette vue.'); }
+}
+function csvFile() {
+  const s = state, lines = [];
+  const add = (lbl, r) => { if (!r || r.error) return; lines.push(lbl); lines.push(['i', 'x (m)', 'W (kN/m)', 'alpha (deg)', 'l (m)', 'u (kPa)', "N' (kN/m)", 'Tmot (kN/m)', 'Tres (kN/m)'].join(';')); r.res.rows.forEach((x) => lines.push([x.i, fm(x.xm, 3), fm(x.W, 3), fm(x.alphaDeg, 2), fm(x.l, 3), fm(x.u, 2), fm(x.N, 3), fm(x.Tmot, 3), fm(x.Tres, 3)].join(';'))); lines.push(['Somme', '', fm(r.res.sW, 3), '', fm(r.res.sL, 3), '', '', fm(r.res.sMot, 3), fm(r.res.sRes, 3)].join(';')); lines.push('Fs;' + fm(r.res.Fs, 3)); lines.push(''); };
+  add('Situation statique', s.S); add('Situation sismique', s.E);
+  return '\ufeff' + lines.join('\r\n');
+}
+
+/* --- .docx --- */
+const xe = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function runs(text, o) {
+  o = o || {}; const parts = String(text).split('~'); let sub = false, x = '';
+  parts.forEach((p) => { if (p !== '') x += '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (o.b ? '<w:b/>' : '') + (o.color ? '<w:color w:val="' + o.color + '"/>' : '') + '<w:sz w:val="' + (o.sz || 21) + '"/>' + (sub ? '<w:vertAlign w:val="subscript"/>' : '') + '</w:rPr><w:t xml:space="preserve">' + xe(p) + '</w:t></w:r>'; sub = !sub; });
+  return x;
+}
+const wP = (text, o) => { o = o || {}; return '<w:p><w:pPr>' + (o.keep ? '<w:keepNext/>' : '') + '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 100 : o.after) + '"/>' + (o.al ? '<w:jc w:val="' + o.al + '"/>' : '') + (o.bt ? '<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="9A6212"/></w:pBdr>' : '') + '</w:pPr>' + runs(text, o) + '</w:p>'; };
+function wTable(rows, widths, o) {
+  o = o || {}; const tot = widths.reduce((a, b) => a + b, 0);
+  let x = '<w:tbl><w:tblPr><w:tblW w:w="' + tot + '" w:type="dxa"/><w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((k) => '<w:' + k + ' w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>').join('') + '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' + widths.map((w) => '<w:gridCol w:w="' + w + '"/>').join('') + '</w:tblGrid>';
+  rows.forEach((r, ri) => { const head = ri === 0 && o.header !== false; const sum = o.sumLast && ri === rows.length - 1;
+    x += '<w:tr>' + (head ? '<w:trPr><w:tblHeader/></w:trPr>' : '') + r.map((c, ci) => '<w:tc><w:tcPr><w:tcW w:w="' + widths[ci] + '" w:type="dxa"/>' + (head ? '<w:shd w:val="clear" w:color="auto" w:fill="E6EAF0"/>' : sum ? '<w:shd w:val="clear" w:color="auto" w:fill="F1F3F6"/>' : '') + '</w:tcPr>' + wP(c, { sz: o.sz || 18, b: head || sum, after: 0, al: ci === 0 || o.left ? 'left' : 'right' }) + '</w:tc>').join('') + '</w:tr>'; });
+  return x + '</w:tbl>' + wP('', { after: 80 });
+}
+function figPNG() {
+  return new Promise((resolve, reject) => {
+    try {
+      const r = currentR(); const svg = figureSVG(r, PAL_PRINT, 1000);
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); const img = new Image();
+      img.onload = () => { const cv = document.createElement('canvas'); cv.width = img.naturalWidth || 1000; cv.height = img.naturalHeight || 600; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        cv.toBlob((b) => { if (!b) return reject(new Error('png')); b.arrayBuffer().then((buf) => resolve({ buf, w: cv.width, h: cv.height })); }, 'image/png'); };
+      img.onerror = () => reject(new Error('img')); img.src = url;
+    } catch (e) { reject(e); }
+  });
+}
+async function docxFile() {
+  const s = state, i = s.inp; let fig = null;
+  try { fig = await figPNG(); } catch (e) { fig = null; }
+  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  let b = '';
+  b += wP('NOTE DE CALCUL', { b: true, sz: 40, color: '142030', after: 40 });
+  b += wP('Stabilité d\'un talus - méthode de Fellenius (EC7 et RPA 2024)', { sz: 24, color: '566678', after: 60 });
+  b += wP((i.proj ? i.proj + ' - ' : '') + today + (i.author ? ' - ' + i.author : ''), { sz: 20, color: '566678', after: 160, bt: true });
+  b += wP('1. Données', { b: true, sz: 26, before: 120, keep: true });
+  const data = [['Paramètre', 'Valeur'], ['Hauteur H', fm(i.H, 2) + ' m'], ['Angle β', fm(i.beta, 1) + '°'], ['Surcharge q', fm(i.q, 1) + ' kPa'], ['Poids volumique γ / γsat', fm(i.gam, 1) + ' / ' + fm(i.gsat, 1) + ' kN/m³'], ["Cohésion c' / frottement φ'", fm(i.c, 1) + ' kPa / ' + fm(i.phi, 1) + '°'], ['Nappe', s.P.yw === null ? 'Absente' : '+' + fm(i.hw, 2) + ' m au-dessus du pied'], ['Séisme', s.wantE ? 'kh = ' + fm(i.kh, 3) + ' ; kv = ±' + fm(s.modes.kv, 3) : 'Non calculé'], ['Critère', s.ec7 ? 'EC7 approche 3 (γφ\' = ' + fm(i.gphi) + ' ; γc\' = ' + fm(i.gc) + ' ; γQ = ' + fm(i.gq) + ')' : 'Facteur de sécurité global'], ['Discrétisation', i.N + ' tranches - ' + (i.circmode === 'auto' ? 'recherche automatique du cercle critique' : 'cercle imposé')]];
+  b += wTable(data, [3400, 6238], { left: true });
+  b += wP('2. Modélisation', { b: true, sz: 26, before: 120, keep: true });
+  if (fig) {
+    const cx = 5760000, cy = Math.round(cx * fig.h / fig.w);
+    b += '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:docPr id="1" name="Figure"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="figure.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    const r = currentR(); b += wP('Cercle critique ' + (view === 'seismic' && s.E && !s.E.error ? 'sismique' : 'statique') + ' : O (' + fm(r.circle.xc) + ' ; ' + fm(r.circle.yc) + '), R = ' + fm(r.circle.R) + ' m', { sz: 18, color: '566678', al: 'center' });
+  }
+  b += wP('3. Résultats', { b: true, sz: 26, before: 120, keep: true });
+  const rr = [['Situation', 'Cercle (x ; y ; R)', 'ΣT~mot~', 'ΣT~res~', 'Fs', 'Requis', 'Verdict']];
+  const addR = (lbl, r) => { if (r && !r.error) rr.push([lbl, fm(r.circle.xc) + ' ; ' + fm(r.circle.yc) + ' ; ' + fm(r.circle.R), fm(r.res.sMot), fm(r.res.sRes), fsTxt(r), '≥ ' + fm(r.req), r.ok ? 'Conforme' : 'Non conforme']); };
+  addR('Durable (statique)', s.S); addR('Accidentelle (sismique)', s.E);
+  b += wTable(rr, [2200, 2200, 1000, 1000, 800, 1000, 1438]);
+  b += wP('4. Méthode et équations', { b: true, sz: 26, before: 120, keep: true });
+  b += wP('Statique : Fs = Σ [ c\'·l~i~ + (W~i~·cos α~i~ − u~i~·l~i~)·tan φ\' ] / Σ ( W~i~·sin α~i~ )', { sz: 20 });
+  b += wP('Sismique : Fs,dyn = Σ [ c\'·l~i~ + (W~i~(1±kv)·cos α~i~ − kh·W~i~·sin α~i~ − u~i~·l~i~)·tan φ\' ] / Σ [ W~i~(1±kv)·sin α~i~ + kh·W~i~·(yO − yG,i) / R ]', { sz: 20 });
+  b += wP('u~i~ = γw·(cote de la nappe − cote de la base), γw = 9,81 kN/m³. N\'~i~ limité à 0. Le signe de kv retenu est le plus défavorable.', { sz: 19, color: '566678' });
+  const sl = (lbl, r) => { if (!r || r.error) return ''; let x = wP(lbl, { b: true, sz: 26, before: 120, keep: true }); const t = [['i', 'x (m)', 'W (kN/m)', 'α (°)', 'l (m)', 'u (kPa)', "N' (kN/m)", 'Tmot', 'Tres']]; r.res.rows.forEach((q) => t.push([String(q.i), fm(q.xm), fm(q.W), fm(q.alphaDeg, 1), fm(q.l), fm(q.u, 1), fm(q.N), fm(q.Tmot), fm(q.Tres)])); t.push(['Σ', '', fm(r.res.sW), '', fm(r.res.sL), '', '', fm(r.res.sMot), fm(r.res.sRes)]);
+    x += wTable(t, [600, 1000, 1200, 1000, 1000, 1000, 1300, 1269, 1269], { sz: 16, sumLast: true }); x += wP('Fs = ΣTres / ΣTmot = ' + fm(r.res.sRes) + ' / ' + fm(r.res.sMot) + ' = ' + fm(r.res.Fs), { b: true, sz: 22 }); return x; };
+  b += sl('5. Détail des calculs - situation statique', s.S);
+  b += sl('6. Détail des calculs - situation sismique', s.E);
+  b += wP('Avertissement : note générée par une application à usage éducatif. Les résultats doivent être contrôlés et validés par l\'ingénieur responsable avant toute utilisation sur chantier.', { sz: 18, color: '8A5A00', before: 200 });
+  const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+  const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + ns + '><w:body>' + b + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/document.xml', doc);
+  zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + (fig ? '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/figure.png"/>' : '') + '</Relationships>');
+  if (fig) zip.file('word/media/figure.png', fig.buf);
+  return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
+/* ---------- initialisation ---------- */
+function bind() {
+  $('form').addEventListener('input', (e) => { if (e.target.id === 'kvauto' || e.target.id === 'circmode') syncDisabled(); schedule(); });
+  $('circmode').addEventListener('change', () => {
+    if ($('circmode').value === 'manual' && state && state.S && !state.S.error) { const c = state.S.circle; $('cx').value = fm(c.xc); $('cy').value = fm(c.yc); $('cr').value = fm(c.R); }
+    syncDisabled(); schedule();
+  });
+  $('bEx').addEventListener('click', () => { setForm(DEFAULTS); schedule(); });
+  $('bClr').addEventListener('click', () => { const b = {}; IDS.forEach((k) => { b[k] = typeof DEFAULTS[k] === 'boolean' ? true : (k === 'crit' || k === 'circmode' ? DEFAULTS[k] : ''); }); b.gphi = '1,25'; b.gc = '1,25'; b.gq = '1,30'; b.reqS = '1,50'; b.reqE = '1,00'; b.nsl = '20'; setForm(b); schedule(); });
+  $('vS').addEventListener('click', () => { view = 'static'; if (state) renderFigure(); });
+  $('vE').addEventListener('click', () => { if (state && state.E && !state.E.error) { view = 'seismic'; renderFigure(); } });
+  $('bCopy').addEventListener('click', copySummary);
+  $('bCsv').addEventListener('click', () => saveFile('tranches-talus.csv', csvFile()));
+  $('bDocx').addEventListener('click', async () => {
+    if (!window.JSZip) { flash('Export Word indisponible : bibliothèque non chargée.'); return; }
+    $('bDocx').disabled = true; flash('Préparation du fichier…');
+    try { const blob = await docxFile(); await saveFile('Note-de-calcul-talus.docx', blob); } catch (e) { flash('Création du fichier impossible.'); }
+    $('bDocx').disabled = false;
+  });
+}
+function start() { restore(); bind(); recalc(); }
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+(async () => { try { dl = window.claude && (await window.claude.use('downloads')); } catch (e) { dl = null; } if (!dl) { $('bDocx').hidden = true; $('bCsv').hidden = true; $('expNote').textContent = 'Export de fichiers indisponible dans cette vue : utilisez « Copier le résumé ».'; } })();
+})();
+</script>
+
+</body></html>
